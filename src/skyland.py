@@ -281,7 +281,7 @@ def sign_for_endfield(data: dict):
     result = []
     success = True
     if not roles:
-        return False, [f'[{game_name}]未找到可签到角色']
+        return True, [f'[{game_name}]未找到可签到角色，已跳过']
     for i in roles:
         nickname = i.get('nickname') or ''
         try:
@@ -328,13 +328,17 @@ def do_sign(cred_resp):
     if not characters:
         return False, ['未找到已绑定的可签到角色，请检查账号与游戏绑定']
     success = True
+    signed_any = False
     logs_out = []
     for i in characters:
         app_code = i['appCode']
         try:
             if app_code == 'arknights':
+                signed_any = True
                 role_success, msg = sign_for_arknights(i)
             elif app_code == 'endfield':
+                if i.get('roles'):
+                    signed_any = True
                 role_success, msg = sign_for_endfield(i)
             else:
                 continue
@@ -347,6 +351,8 @@ def do_sign(cred_resp):
             logging.info(line)
         logs_out.extend(msg)
 
+    if not signed_any:
+        return False, logs_out or ['未找到已绑定的可签到角色，请检查账号与游戏绑定']
     return success, logs_out
 
 

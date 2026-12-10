@@ -164,6 +164,22 @@ class OfflineTest(unittest.TestCase):
         self.assertFalse(success)
         self.assertIn('未找到', logs[0])
 
+    def test_empty_endfield_roles_is_skipped_when_other_game_succeeds(self):
+        empty_endfield = {'appCode': 'endfield', 'gameName': '明日方舟: 终末地', 'roles': []}
+        with patch.object(skyland, 'get_binding_list', return_value=[ARK, empty_endfield]), \
+             patch.object(skyland, 'sign_for_arknights', return_value=(True, ['arknights ok'])):
+            success, logs = skyland.do_sign(CRED)
+        self.assertTrue(success)
+        self.assertEqual(logs[0], 'arknights ok')
+        self.assertIn('已跳过', logs[1])
+
+    def test_only_empty_endfield_roles_still_fails(self):
+        empty_endfield = {'appCode': 'endfield', 'gameName': '明日方舟: 终末地', 'roles': []}
+        with patch.object(skyland, 'get_binding_list', return_value=[empty_endfield]):
+            success, logs = skyland.do_sign(CRED)
+        self.assertFalse(success)
+        self.assertIn('未找到可签到角色', logs[0])
+
     def test_one_role_exception_keeps_previous_and_later_results(self):
         with patch.object(skyland, 'get_binding_list', return_value=[ARK, ARK, ARK]), \
              patch.object(skyland, 'sign_for_arknights', side_effect=[(True, ['first success']),
