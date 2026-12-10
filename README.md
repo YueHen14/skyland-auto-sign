@@ -1,46 +1,52 @@
 # skyland-auto-sign
 
-明日方舟、明日方舟：终末地的森空岛签到脚本，支持本地、GitHub Actions、Docker/NAS 与华为云 FunctionGraph。
+明日方舟、明日方舟：终末地的森空岛每日自动签到脚本，支持本地 / MAA、华为云 FunctionGraph、GitHub Actions 与 Docker / 家用 NAS 四种运行方式。
 
-有四种方法部署
-> 1.自己手动在电脑上运行（不想挂载在服务器上的用户推荐这个，因为可以配合MAA一键签到）
->
-> 2.在云函数上部署（推荐，省时省力，不用装环境，几乎不用管）
->
-> 3.使用Github Actions托管（相比云函数来讲非常推荐，因为有日志会存储，而且也免费）
->
-> 4.使用家用NAS面板部署
->
+## 功能特性
+
+- **双游戏支持**：自动查询并签到《明日方舟》与《明日方舟：终末地》绑定角色；明确的“今日已签到”响应按成功处理，单角色或单账号异常不会中断后续执行。
+- **多账号解析**：支持换行、英文逗号分隔的多账号 Token，以及森空岛官网返回的完整账号 JSON、每行一个 JSON 或 JSON 数组，并自动去重。
+- **多渠道通知**：支持 **Server酱 Max**（新版 `POST /v1/send`、`Authorization: Bearer` 鉴权，正文超 32 KB 自动截断，4xx/429 日志输出状态码、业务 `code`、`Retry-After` 与 `X-Request-ID`）、**PushPlus** 与 **Qmsg**，渠道业务报错会独立记录且不阻塞其余渠道。
+- **凭据脱敏与安全防护**：账号 Token 与推送密钥在日志、异常和推送汇总中自动脱敏；网络请求默认 5/20 秒超时、强制校验证书、支持代理开关，仓库附带离线单元测试与容器/云函数包凭据隔离检查。
+- **开箱即用部署包**：仓库直接提供适用于 Linux x86_64（glibc 2.28+）的华为云函数预构建包 [cloud_functions/cloud_functions.zip](cloud_functions/cloud_functions.zip)。
+
+| 部署方式 | 适用场景 | 优点 | 说明 |
+| --- | --- | --- | --- |
+| [方法1：本地电脑 / MAA](#mode1) | 日常桌面使用或配合 MAA | 无需服务器，启动模拟器自动签到 | 需本机保持 Python 3.11+ 或使用脚本 |
+| [方法2：华为云 FunctionGraph](#mode2) | 无服务器定时托管 | 提供现成 ZIP，上传即可定时跑 | 适用于 Linux x86_64 定制运行时 |
+| [方法3：GitHub Actions](#mode3) | 免费云端定时托管（推荐） | 免维护、有完整运行日志与 CI 检查 | 需注意在 **Actions** Secrets 中配置密钥 |
+| [方法4：Docker / 家用 NAS](#mode4) | 群晖等家用 NAS / 自建容器 | 本地可控，构建已排除敏感配置文件 | 普通用户运行，支持 `.env` 与 `config.ini` |
 
 ## 快速导航
 
-- [在自己电脑上运行](#mode1)
-    - [配合MAA运行](#maa)
-- [在云函数上运行](#mode2)
-  - [使用手机进行操作](#mobile)
-- [使用Github Actions托管](#mode3)
-- [使用家用NAS](#mode4)
-- [多账号支持](#multiple_account)
+- [方法1：在自己电脑上运行](#mode1)
+  - [配合 MAA 运行](#maa)
+- [方法2：在华为云 FunctionGraph 上运行](#mode2)
+- [方法3：使用 GitHub Actions 托管](#mode3)
+- [方法4：使用 Docker / 家用 NAS 部署](#mode4)
+- [推送通知与环境变量说明](#notifications)
+- [多账号支持与获取注意事项](#multiple_account)
 - [多端登录问题](#multiple_login)
+- [开发检查与安全特性](#dev-checks)
 - [有关新版本参数验证](#sign-headers)
-- [有关新版本获得Cred必传的dId参数](#dId)
+- [有关新版本获得 Cred 必传的 dId 参数](#dId)
 
-[视频用法]( https://www.bilibili.com/video/BV1DP411h7s6)
+[视频用法](https://www.bilibili.com/video/BV1DP411h7s6)
 
 <a name="mode1"></a>
 
-## 方法1
+## 方法1：在自己电脑上运行
 
-1.安装 Python 3.11 或以上版本。
+1. 安装 Python 3.11 或以上版本。
 
-2.克隆源代码，并在仓库根目录执行 `python -m pip install -r requirements.txt` 安装固定版本依赖。
+2. 克隆源代码，并在仓库根目录执行 `python -m pip install -r requirements.txt` 安装固定版本依赖。
 
-3.命令提示符运行`python src/main.py`（结果输出如下就代表你成功了）
+3. 命令提示符运行 `python src/main.py`（结果输出如下就代表你成功了）：
 ![img.png](assets/img_0.png)
 
-（以上3步可以用我打好的exe文件直接运行，链接见[release](https://gitee.com/FancyCabbage/skyland-auto-sign/releases)
+（以上 3 步也可以用原仓库打包好的 exe 文件直接运行，链接见 [release](https://gitee.com/FancyCabbage/skyland-auto-sign/releases)；如使用最新功能与推送修复，推荐直接按上方步骤用 Python 源码运行。）
 
-4.本软件有3种模式：
+4. 本软件有 3 种模式：
 
 第一个模式和第二个模式不多说了，填入你的信息即可。
 
@@ -51,36 +57,37 @@
 登录电脑的森空岛[官网](https://www.skland.com/)
 ![img.png](assets/img.png)
 
-登录完成后，访问[这个网址](https://web-api.skland.com/account/info/hg) 。然后复制这里的所有内容，粘贴进去即可。
+登录完成后，访问[这个网址](https://web-api.skland.com/account/info/hg)。然后复制这里的所有内容，粘贴进去即可。
 ![img_1.png](assets/img_1.png)
 ![img_2.png](assets/img_2.png)
 
-最后再次启动的时候，脚本就不会再询问你是否添加账号了，而是直接帮你签到了
+最后再次启动的时候，脚本就不会再询问你是否添加账号了，而是直接帮你签到了。
 
-1.3版本在脚本路径下多了一个`添加账号.bat`,双击运行会再次出现登陆界面，按照步骤走可以再次添加一个账号
+1.3 版本在脚本路径下多了一个 `添加账号.bat`，双击运行会再次出现登录界面，按照步骤走可以再次添加一个账号。
+
 <a name="maa"></a>
 
-### MAA支持
+### 配合 MAA 运行
 
-可以使用MAA自动执行脚本
+可以使用 MAA 自动执行脚本。
 
-MAA在连接设置里有运行前脚本，输入`main.py`的路径后，每次连接模拟器时会自动帮你签到。
+MAA 在连接设置里有“运行前脚本”，输入 `main.py` 的路径后，每次连接模拟器时会自动帮你签到。
 
-如果你用的exe版本的，请输入`main.exe`的路径！
+如果你用的 exe 版本的，请输入 `main.exe` 的路径！
 ![img_3.png](assets/img_3.png)
 
-第一次执行的话应该还是会出现这个东西
+第一次执行的话应该还是会出现这个东西：
 ![img_4.png](assets/img_4.png)
 
-设置完毕后直接应该会执行完成，以后都会这样
+设置完毕后直接应该会执行完成，以后都会这样：
 ![img_5.png](assets/img_5.png)
 
-TOKEN和日志应该都会被存储在MAA根路径下
+`TOKEN` 和日志应该都会被存储在 MAA 根路径下：
 ![img_6.png](assets/img_6.png)
 
 <a name="mode2"></a>
 
-## 方法2
+## 方法2：在华为云 FunctionGraph 上运行
 
 使用华为云 FunctionGraph 托管定时签到。下面沿用原说明的“创建函数 → 上传代码 → 添加账号 → 测试 → 配置定时器”流程，补上当前版本需要填写的参数。
 
@@ -169,15 +176,13 @@ BUILD_INFO.json
 
 ### 8. 配置推送通知（可选）
 
-仍在函数的“环境变量”中，按需要添加对应渠道的密钥；不使用的渠道不用填写。
+仍在函数的“环境变量”中，按需要添加对应渠道的密钥；不使用的渠道不用填写。各渠道参数详情请见 [推送通知与环境变量说明](#notifications)。
 
 | 变量名 | 对应渠道 | 填写内容 |
 | --- | --- | --- |
-| `SC3_SENDKEY` | Server酱³ / Server酱 Turbo | 自己的 SendKey，程序会按密钥类型选择接口 |
+| `SERVERCHAN_SENDKEY` | Server酱 Max | 自己的 SendKey（形如 `scx-12345-XXXX...`），严格区分大小写 |
 | `PUSHPLUS_TOKEN` | PushPlus | 自己的推送 Token |
 | `QMSG_TOKEN` | Qmsg | 自己的推送密钥 |
-
-使用 Server酱³ 时，先在 [Server酱³ 官网](https://sc3.ft07.com/) 注册并获取 SendKey，在手机上安装并登录对应 App，再把 SendKey 填入 `SC3_SENDKEY`。
 
 默认会记录推送失败，但只把签到失败视为函数执行失败。若希望推送请求失败时函数也报错，可以再添加 `EXIT_WHEN_PUSH_FAIL=on`。保存环境变量后，再执行测试确认通知情况。
 
@@ -260,68 +265,104 @@ CRON_TZ=Asia/Shanghai 0 15 8 * * *
 
 仓库提供的包已通过 Linux 构建和离线检查，实际账号签到与具体云端环境仍以部署后的测试结果为准。
 
-<a name="mobile"></a>
+<a name="mode3"></a>
 
-## 方法3
+## 方法3：使用 GitHub Actions 托管
 
-使用Github Action自动运行脚本
+1. 登录 GitHub，Fork 本仓库（或新建私有仓库上传源码）。注意：Fork 仓库不会继承原仓库的 Secrets，需要单独配置。
+2. 进入你的仓库主页，点击顶部菜单 `Settings → Secrets and variables → Actions`（请确认在 **Actions** 页签下配置，不要误填到 Codespaces Secrets）。
+3. 点击 **New repository secret**，添加以下密钥：
+   - `TOKEN`（必填，全大写）：填入鹰角网络通行证 Token；多账号可用换行或英文逗号分隔，也可填写官网完整 JSON。
+   - 推送通知密钥（可选）：例如开启 Server酱 Max 推送时创建 `SERVERCHAN_SENDKEY`，也可选配 `PUSHPLUS_TOKEN`、`QMSG_TOKEN`；各渠道申请与格式见 [推送通知与环境变量说明](#notifications)。
+4. 点击仓库顶部菜单 `Actions` → `I understand my workflows, go ahead and enable them` 启用工作流。
+5. 建议在 `Actions` 左侧选择 **Auto Sign** → **Run workflow** 手动运行一次，查看日志并确认手机通知正常。
 
-本方法需要你有一定的git使用经验
-
-首先确认自己的github处于登录状态，然后自己新建一个仓库
-
-将本仓库的源代码全部下载下来，上传到github
-
-进入自己仓库的项目主页后，在上方的菜单中进入Settings > Secrets and variables > Actions
-
-点击 New repository secret
-
-
- **创建名为`TOKEN`的环境变量（注意变量名全大写），并填入你的鹰角网络通行证，如果要管理多个账号，换行即可** 
-
- **如果要开启 Server酱³ APP 推送的话，就创建名为 `SC3_SENDKEY` 的环境变量；如果是第一次使用 Server酱³ 的话，需要到 [Server酱³ 官网](https://sc3.ft07.com/) 注册一个账号，再在手机上下载 Server酱³ App。**
-
-`SC3_SENDKEY`: Server酱³ SendKey（形如 sctp12345tXXXX...）
-
-
-如果是第一次使用GitHub Action的话，还需要手动打开这个功能 在你仓库上方菜单中进入Actions
-
-点击 I understand... enable them > Enable workflow
-
-之后就可以自动运行签到了, 想要手动测试的话，选择左侧的Auto Sign > Run workflow, 刷新页面就能看到结果了
-
-签到失败默认返回非零退出码，工作流会标记为失败；可设置 Variable `EXIT_WHEN_FAIL=off` 关闭这一退出策略。推送失败默认记录错误，设置 `EXIT_WHEN_PUSH_FAIL=on` 后也会使工作流失败。GitHub 邮件通知仍取决于账号的 Actions 通知设置。
-
-还支持 `PUSHPLUS_TOKEN`、`QMSG_TOKEN` 两个可选 Secret。推送检查渠道业务返回值；“请求被服务端接受”不等于通知最终送达。
+- **定时时间**：工作流默认在 [.github/workflows/auto_sign.yaml](.github/workflows/auto_sign.yaml) 中配置为 `cron: '0 1 * * *'`（UTC 01:00，即北京时间每天 09:00），需要调整时间可自行修改该表达式。
+- **失败退出策略**：签到失败默认返回非零退出码并标记工作流失败，可在 Actions Variables 中设置 `EXIT_WHEN_FAIL=off` 关闭；推送失败默认仅记录错误，设置 `EXIT_WHEN_PUSH_FAIL=on` 后也会使工作流失败。GitHub 邮件提醒取决于账号自身的 Actions 通知设置。
 
 <a name="mode4"></a>
 
-## 使用NAS部署
+## 方法4：使用 Docker / 家用 NAS 部署
 
-其实和Github Action的配置方式一样，导入脚本以后， **创建一个`TOKEN`的环境变量** 即可。
+### 面板直接部署
 
- **如果要开启 Server酱³ APP 推送的话，就创建名为 `SC3_SENDKEY` 的环境变量。如果是第一次使用 Server酱³ 的话，需要到 [Server酱³ 官网](https://sc3.ft07.com/) 注册一个账号，再在手机上下载 Server酱³ App。** 
+和 GitHub Actions 的配置方式类似，导入源码后在面板环境变量中填入 `TOKEN` 和所需的推送密钥（如 `SERVERCHAN_SENDKEY`）即可，具体渠道填写见 [推送通知与环境变量说明](#notifications)。
 
-`SC3_SENDKEY`: Server酱³ SendKey（形如 sctp12345tXXXX...）。
+### Docker 部署
 
+1. 在仓库根目录构建镜像并准备 `.env` 文件（请把示例值替换为真实凭据）：
 
-每个面板可能创建方式不太一样，不展示了
+```ini
+TOKEN=你的鹰角网络通行证Token
+SERVERCHAN_SENDKEY=scx-12345-你的SendKey
+```
 
-Docker 可通过 `docker build -t skyland-auto-sign .` 构建，再使用 `docker run --rm --env-file .env skyland-auto-sign` 运行。在本地 `.env` 中设置 `TOKEN` 及所需推送密钥；该文件、账号文件、实际推送配置和日志均被构建排除，镜像中不包含它们。容器以普通用户运行。
+2. 构建并运行（容器以非 root 用户 `skyland` 运行，`.env`、`TOKEN.txt`、`src/push/config.ini` 和 `logs` 均已被 [.dockerignore](.dockerignore) 排除在镜像之外）：
 
-本地推送配置也可将 `src/push/config.example.ini` 复制为 `src/push/config.ini` 后填写。实际配置文件已被 Git 和 Docker 忽略；环境变量优先于文件，旧拼写 `PUSHPLUSH_TOKEN` 会兼容并提示改名。
+```sh
+docker build -t skyland-auto-sign .
+docker run --rm --env-file .env skyland-auto-sign
+```
 
-网络请求默认连接/读取超时为 5/20 秒，不会自动重试签到 POST。使用代理时设置 `USE_PROXY=on`，可用 `PROXY_URL` 指定地址；`off`、`false`、`0` 均会关闭这个显式代理开关。系统标准代理环境变量仍按 Requests 规则生效。HTTPS 始终校验证书，私有 CA 可通过 `REQUESTS_CA_BUNDLE` 配置。
+<a name="notifications"></a>
+
+## 推送通知与环境变量说明
+
+### 推送渠道配置
+
+> “请求被服务端接受”仅表示服务端已返回成功受理响应，实际送达仍以手机端接收为准。
+
+| 变量名 | 对应渠道 | 填写说明与细节 |
+| --- | --- | --- |
+| `SERVERCHAN_SENDKEY` | Server酱 Max | 到 [Server酱 Max 官网](https://max.ft07.com/) 注册并获取 SendKey（形如 `scx-12345-XXXX...`，严格区分大小写），在手机端安装并登录 App。程序直调新版 `POST https://<uid>.max.ft07.com/v1/send`，使用 `Authorization: Bearer` 鉴权，正文超 32 KB 自动截断，详见 [新版推送接口文档](https://doc.max.ft07.com/api/send/) |
+| `PUSHPLUS_TOKEN` | PushPlus | 填入 PushPlus 推送 Token |
+| `TOPIC` | PushPlus（可选） | 群组编码；不填则按单人推送 |
+| `QMSG_TOKEN` | Qmsg | 填入 Qmsg 推送密钥 |
+| `QQ` | Qmsg（可选） | 指定接收通知的 QQ 号 |
+| `BOT` | Qmsg（可选） | 指定发送通知的机器人 QQ 号 |
+
+本地运行也可将 [src/push/config.example.ini](src/push/config.example.ini) 复制为 `src/push/config.ini` 后填写（该文件已被 Git 和 Docker 忽略；环境变量始终优先于配置文件，旧拼写 `PUSHPLUSH_TOKEN` 会自动兼容并提示改名）。
+
+### 其他运行环境变量
+
+| 变量名 | 默认值 | 说明 |
+| --- | --- | --- |
+| `TOKEN` | `/` | 账号 Token（优先于账号文件） |
+| `TOKEN_FILE` | `/` | 自定义账号文件路径；云函数默认读取代码根目录下的 `INPUT_HYPERGRYPH_TOKEN.txt` |
+| `TZ` | `Asia/Shanghai` | 程序运行本地时区 |
+| `EXIT_WHEN_FAIL` | `on` | 签到失败时返回非零退出码（设为 `off`/`false`/`0` 可关闭） |
+| `EXIT_WHEN_PUSH_FAIL` | `off` | 推送失败时是否也返回非零退出码 |
+| `USE_PROXY` | `off` | 显式启用 HTTP/HTTPS 代理（设为 `on`/`true`/`1` 开启）；关闭时仍按 `requests` 规则尊重系统标准代理环境变量 |
+| `PROXY_URL` | `http://localhost:8000` | `USE_PROXY` 开启时使用的代理地址 |
+| `REQUESTS_CA_BUNDLE` | `/` | 自定义受信任 CA 证书路径（HTTPS 始终强制校验证书） |
+| `SKYLAND_PUSH_CONFIG` | `/` | 自定义本地推送 `ini` 配置文件路径 |
 
 <a name="multiple_account"></a>
 
-## 多账号支持
+## 多账号支持与获取注意事项
 
-普通 Token 支持换行或英文逗号分隔，解析后去重；也支持官网返回的完整账号 JSON、每行一个账号 JSON 或 JSON 数组。文件配置可用 `TOKEN_FILE` 指定路径。无账号的后台任务会明确失败，不进入交互提示。
+- 普通 Token 支持换行或英文逗号分隔，解析后自动去重；也支持官网返回的完整账号 JSON、每行一个账号 JSON 或 JSON 数组。无账号的非交互式后台任务会明确失败，不会阻塞等待输入。
+- 每个角色和账号独立处理：单个角色失败不会跳过后续角色，已完成的结果会保留。认证失效仅报告当前账号问题，不会删除保存其他账号的文件。
 
-每个角色和账号独立处理：一个角色失败不会跳过后续角色，已完成结果会保留。认证失效只报告当前账号的问题，不会删除保存其他账号的文件。明确的已签到响应按成功处理，未知非零业务码按失败处理。
+### 使用浏览器登录多个账号获得 TOKEN 时要注意的问题
 
-## 开发检查
+**不要去登出账号，否则鹰角网络通行证会失效！**
+
+如果要添加多个账号，请删除浏览器缓存，或者使用浏览器自带的隐私浏览模式，拿到 Token 后关闭隐私窗口，再登录一次即可！
+![img_20.png](assets/img_20.png)
+![img_21.png](assets/img_21.png)
+
+<a name="multiple_login"></a>
+
+## 多端登录问题
+
+同一账号多端登录是没问题的，但要注意电脑端使用密码登录后，手机客户端有可能会被挤下线。
+
+另外请勿随意在客户端里点击“清理会话”，否则会把所有登录状态清空。
+
+<a name="dev-checks"></a>
+
+## 开发检查与安全特性
 
 ```sh
 python -m pip install -r requirements.txt
@@ -329,65 +370,42 @@ python -m unittest discover -s test -v
 python -m pip check
 ```
 
-测试禁止真实游戏和推送请求，覆盖失败状态、凭据保留、多账号解析、代理证书校验、日志脱敏、推送业务错误与云函数入口。`Checks` 工作流另外验证 Linux 部署包和 Docker 镜像不会携带本地凭据。
+- 单元测试禁止真实游戏与推送请求，覆盖失败状态码、凭据保留、多账号解析、代理与 HTTPS 证书校验、日志脱敏、推送业务错误与 4xx/429 详情记录、以及云函数入口。
+- 网络请求默认连接/读取超时为 5/20 秒，不会自动重试签到 POST。
+- `Checks` 工作流会额外在 Python 3.11 / 3.13、`manylinux_2_28_x86_64` 与 Docker 环境下验证依赖兼容性，并确认部署包与镜像不会携带本地凭据。
 
-### 使用浏览器登录多个账号获得TOKEN时要注意的问题
+<a name="sign-headers"></a>
 
-**不要去登出账号，否则鹰角网络通行证会失效！**
+## 有关新版本参数验证（sign-header）
 
-如果要添加多个账号，请删除浏览器缓存。或者使用浏览器自带的隐私浏览模式，拿到Token后，关闭隐私窗口，再登录一次即可！
-![img_20.png](assets/img_20.png)
-![img_21.png](assets/img_21.png)
+新版本森空岛添加了参数验证，有两个方法可以绕过，推荐第一种方法：
 
-<a name="multiple_account"></a>
+1. 森空岛签名请求头算法：
 
-## 多端登录的问题
+`接口地址（不包括网址） + （GET 为 URL 问号后的参数；POST 为 body 的 JSON 字符串） + 时间戳 + 请求头四个重要参数 (platform, timestamp, dId, vName).toJSON()`
 
-同一账号多端登录是没问题的，但是要注意一点就是电脑在用密码登录后，手机客户端有可能会被挤掉
-
-最后就是别手贱去点客户端里的清理会话，因为那样子会把所有的登录状态清空
-
-## sign-header
-
-新版本森空岛添加了参数验证，有两个方法可以绕过，推荐第一种方法
-
-1.森空岛签名请求头算法：
-
-接口地址（不包括网址） + 如果是GET则使用网址问号后面的参数。如果是POST则使用body的json的字符串 + 时间戳 +
-请求头的四个重要参数(`platform`,`timestamp`,`dId`和`vName`).toJSON()
-
-将此字符串做HMAC加密，算法为SHA-256，密钥为请求cred接口会返回的一个token
-
-再将加密后的字符串做MD5即得到签名
+将此字符串做 HMAC-SHA256 加密，密钥为请求 `cred` 接口返回的一个 `token`，再将加密后的十六进制字符串做 MD5 即得到签名。
 
 例子：
 
 ```text
-    
-    拼接的字符串：
-    /api/v1/game/player/binding1695184599{"platform":"","timestamp":"1695184599","dId":"","vName":""}
-    将其做hmac-sha256
-    6b0516d1325dea1207e03f6840cd0c15ef2f55959c3d0ed2f18d99102a9cc7f5
-    再做md5
-    92229bf3c18c476e77bcd70c2bd997d3
-    最后就是sign的头了
-    
+拼接的字符串：
+/api/v1/game/player/binding1695184599{"platform":"","timestamp":"1695184599","dId":"","vName":""}
+将其做 hmac-sha256：
+6b0516d1325dea1207e03f6840cd0c15ef2f55959c3d0ed2f18d99102a9cc7f5
+再做 md5：
+92229bf3c18c476e77bcd70c2bd997d3
+最后就是 sign 请求头
 ```
 
 注意：
 
-请求头四个值`platform`,`timestamp`,`dId`和`vName`必传，然后注意一下字符串顺序，四个值必须按照这样的顺序拼接
+请求头四个值 `platform`、`timestamp`、`dId` 和 `vName` 必传，且 JSON 序列化顺序必须严格保持上述顺序。`platform`、`dId` 和 `vName` 可按客户端规则填写，`timestamp` 为秒级时间戳；若服务器响应“请勿修改设备时间”，可适当将时间戳回调几秒。
 
-其中`platform`,`dId`和`vName`里面的值随便填
-
-`timestamp`为时间戳，以秒为单位
-不过`timestamp`因为精度问题容易造成服务器响应`请勿修改设备时间`，此时把这个时间戳稍微减少几秒就行
-
-
-2.使用旧版本森空岛请求头，防止验参
+2. 使用旧版本森空岛请求头（参考历史兼容写法）：
 
 ```text
-'User-Agent': 'Skland/1.0.1 (com.hypergryph.skland; build': '100001014; Android 31; ) Okhttp/4.11.0',
+'User-Agent': 'Skland/1.0.1 (com.hypergryph.skland; build:100001014; Android 31; ) Okhttp/4.11.0',
 'vCode': '100001014',
 'vName': '1.0.1',
 'dId': 'de9759a5afaa634f',
@@ -395,8 +413,7 @@ python -m pip check
 ```
 
 <a name="dId"></a>
-## 有关新版本获得Cred必传的dId参数
 
-2024.9.10 森空岛登入接口引入了数美接口，请求头必须传递dId参数，导致无法正常登陆
+## 有关新版本获得 Cred 必传的 dId 参数
 
-现已解决，具体实现看`SecuritySm.py`文件
+2024.9.10 森空岛登录接口引入了数美参数，请求头必须传递 `dId` 参数，否则无法正常登录。现已解决，具体实现见 [src/SecuritySm.py](src/SecuritySm.py)。

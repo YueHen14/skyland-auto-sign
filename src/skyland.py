@@ -328,7 +328,7 @@ def do_sign(cred_resp):
     if not characters:
         return False, ['未找到已绑定的可签到角色，请检查账号与游戏绑定']
     success = True
-    logs_out = []  # 新增：用于 Server酱³ 的汇总文本
+    logs_out = []
     for i in characters:
         app_code = i['appCode']
         try:

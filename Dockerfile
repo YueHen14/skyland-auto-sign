@@ -10,8 +10,7 @@ RUN useradd --uid 10001 --create-home skyland && mkdir -p logs && chown -R skyla
 ENV TZ=Asia/Shanghai
 
 ENV TOKEN=""
-ENV SC3_SENDKEY=""
-ENV SC3_UID=""
+ENV SERVERCHAN_SENDKEY=""
 USER skyland
 
 CMD ["python", "src/main.py" ]
