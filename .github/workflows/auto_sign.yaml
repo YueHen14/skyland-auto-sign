@@ -26,8 +26,7 @@ jobs:
       - name: Run main.py
         env:
           TOKEN: ${{ secrets.TOKEN }}
-          SC3_SENDKEY: ${{ secrets.SC3_SENDKEY }}
-          SC3_UID: ${{ secrets.SC3_UID }}
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           QMSG_TOKEN: ${{ secrets.QMSG_TOKEN }}
           EXIT_WHEN_FAIL: ${{ vars.EXIT_WHEN_FAIL || 'on' }}
