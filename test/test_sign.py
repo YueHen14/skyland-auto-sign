@@ -158,6 +158,40 @@ class OfflineTest(unittest.TestCase):
         self.assertIn('已签到', logs[0])
         self.assertFalse(skyland.already_signed({'code': 999, 'message': '未知错误'}))
 
+    def test_arknights_http_403_already_signed_is_success(self):
+        with patch.object(requests, 'request', return_value=response({'code': 10001, 'message': ' 请勿重复签到! '}, status=403)):
+            skyland.http_local.token = CRED['token']
+            skyland.http_local.header = {'cred': CRED['cred']}
+            success, logs = skyland.sign_for_arknights(ARK)
+        self.assertTrue(success)
+        self.assertIn('今日已签到', logs[0])
+
+    def test_endfield_http_403_already_signed_is_success(self):
+        with patch.object(requests, 'request', return_value=response({'code': 10001, 'message': '请勿重复签到！'}, status=403)):
+            skyland.http_local.token = CRED['token']
+            skyland.http_local.header = {'cred': CRED['cred']}
+            success, logs = skyland.sign_for_endfield(END)
+        self.assertTrue(success)
+        self.assertEqual(len(logs), 2)
+        self.assertTrue(all('今日已签到' in line for line in logs))
+
+    def test_attendance_http_403_other_errors_and_non_json_still_fail(self):
+        non_json_403 = response(None, status=403)
+        non_json_403.json.side_effect = ValueError('non-json body')
+        cases = (
+            (response({'code': 10001, 'message': '请求参数错误'}, status=403), '请求参数错误'),
+            (non_json_403, 'HTTP 403'),
+            (response({'code': 0, 'data': {'awards': []}}, status=403), 'HTTP 403'),
+            (response({'code': 10001, 'message': '请勿重复签到！'}, status=500), 'HTTP 500'),
+        )
+        for mocked_resp, expected_text in cases:
+            with self.subTest(expected=expected_text), \
+                 patch.object(skyland, 'get_binding_list', return_value=[ARK]), \
+                 patch.object(requests, 'request', return_value=mocked_resp):
+                success, logs = skyland.do_sign(CRED)
+            self.assertFalse(success)
+            self.assertIn(expected_text, logs[0])
+
     def test_no_bound_roles_is_an_explicit_failure(self):
         with patch.object(skyland, 'get_binding_list', return_value=[]):
             success, logs = skyland.do_sign(CRED)
