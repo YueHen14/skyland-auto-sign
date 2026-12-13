@@ -18,7 +18,7 @@ def register_secret(value):
 
 def redact(value):
     text = str(value)
-    for key in ('TOKEN', 'SC3_SENDKEY', 'PUSHPLUS_TOKEN', 'PUSHPLUSH_TOKEN', 'QMSG_TOKEN'):
+    for key in ('TOKEN', 'SERVERCHAN_SENDKEY', 'PUSHPLUS_TOKEN', 'PUSHPLUSH_TOKEN', 'QMSG_TOKEN'):
         register_secret(os.environ.get(key))
     with _lock:
         secrets = sorted(_secrets, key=len, reverse=True)

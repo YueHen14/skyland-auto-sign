@@ -21,7 +21,7 @@ def env_bool(name, default=False):
     raise ValueError(f'{name} 必须填写 on/off、true/false 或 1/0')
 
 
-def request(method, url, **kwargs):
+def request(method, url, raise_for_status=True, **kwargs):
     kwargs.setdefault('timeout', DEFAULT_TIMEOUT)
     kwargs.setdefault('verify', True)
     if kwargs['verify'] is False:
@@ -36,7 +36,7 @@ def request(method, url, **kwargs):
         response = requests.request(method, url, **kwargs)
     except requests.RequestException as exc:
         raise RuntimeError(f'{host} 请求失败（{type(exc).__name__}）') from None
-    if not 200 <= response.status_code < 300:
+    if raise_for_status and not 200 <= response.status_code < 300:
         raise RuntimeError(f'{host} 请求失败（HTTP {response.status_code}）')
     return response
 

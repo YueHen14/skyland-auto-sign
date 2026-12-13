@@ -244,6 +244,45 @@ def get_binding_list():
     return v
 
 
+ALREADY_SIGNED_MESSAGES = {
+    '请勿重复签到！',
+    '请勿重复签到',
+    '请勿重复签到!',
+    '今日已签到',
+    '今天已经签到了',
+    'Please do not sign in again!',
+}
+
+
+def parse_attendance_response(http_resp, url):
+    status_code = getattr(http_resp, 'status_code', 200)
+    is_2xx = 200 <= status_code < 300
+    host = parse.urlsplit(url).hostname or 'remote service'
+    try:
+        resp = http_resp.json()
+    except ValueError:
+        if not is_2xx:
+            raise RuntimeError(f'{host} 请求失败（HTTP {status_code}）') from None
+        raise
+    if not isinstance(resp, dict):
+        if not is_2xx:
+            raise RuntimeError(f'{host} 请求失败（HTTP {status_code}）')
+        raise ValueError(f'{host} 返回了非对象 JSON')
+    if is_2xx and resp.get('code') == 0:
+        return 'ok', resp
+    if (is_2xx or status_code == 403) and resp.get('code') != 0 and already_signed(resp):
+        return 'already_signed', resp
+    message = resp.get('message')
+    if isinstance(message, str) and message.strip():
+        clean_message = redact(message.strip())
+        if not is_2xx and status_code != 403:
+            return 'error', f'HTTP {status_code}: {clean_message}'
+        return 'error', clean_message
+    if not is_2xx:
+        raise RuntimeError(f'{host} 请求失败（HTTP {status_code}）')
+    return 'error', redact(str(resp.get('message', '未知错误')))
+
+
 def sign_for_arknights(data: dict):
     # 返回是否成功，消息
     body = {
@@ -252,15 +291,16 @@ def sign_for_arknights(data: dict):
     }
     url = sign_url_mapping['arknights']
     headers = get_sign_header(url, 'post', body, http_local.header)
-    resp = requests.post(url, headers=headers, json=body).json()
+    http_resp = requests.post(url, headers=headers, json=body, raise_for_status=False)
+    state, resp = parse_attendance_response(http_resp, url)
     game_name = data.get('gameName')
     channel = data.get("channelName")
     nickname = data.get('nickName') or ''
-    if resp.get('code') != 0:
-        if already_signed(resp):
-            return True, [f'[{game_name}]角色{nickname}({channel})今日已签到']
+    if state == 'already_signed':
+        return True, [f'[{game_name}]角色{nickname}({channel})今日已签到']
+    if state != 'ok':
         return False, [
-            f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{resp["message"]}']
+            f'[{game_name}]角色{nickname}({channel})签到失败了！原因：{resp}']
     result = ''
     awards = resp['data']['awards']
     for j in awards:
@@ -271,7 +311,8 @@ def sign_for_arknights(data: dict):
 
 def already_signed(resp):
     # Exact known messages only; unknown nonzero codes remain failures.
-    return resp.get('message') in {'请勿重复签到！', '请勿重复签到', '今日已签到', '今天已经签到了'}
+    message = resp.get('message')
+    return isinstance(message, str) and message.strip() in ALREADY_SIGNED_MESSAGES
 
 
 def sign_for_endfield(data: dict):
@@ -281,17 +322,18 @@ def sign_for_endfield(data: dict):
     result = []
     success = True
     if not roles:
-        return False, [f'[{game_name}]未找到可签到角色']
+        return True, [f'[{game_name}]未找到可签到角色，已跳过']
     for i in roles:
         nickname = i.get('nickname') or ''
         try:
-            j = do_sign_for_endfield(i).json()
-            if j['code'] != 0:
-                if already_signed(j):
-                    result.append(f'[{game_name}]角色{nickname}({channel})今日已签到')
-                else:
-                    success = False
-                    result.append(f'[{game_name}]角色{nickname}({channel})签到失败了！原因:{j["message"]}')
+            state, j = parse_attendance_response(
+                do_sign_for_endfield(i), sign_url_mapping['endfield']
+            )
+            if state == 'already_signed':
+                result.append(f'[{game_name}]角色{nickname}({channel})今日已签到')
+            elif state != 'ok':
+                success = False
+                result.append(f'[{game_name}]角色{nickname}({channel})签到失败了！原因:{j}')
             else:
                 awards_result = []
                 result_data = j['data']
@@ -317,7 +359,7 @@ def do_sign_for_endfield(role: dict):
         'referer': 'https://game.skland.com/',
         'origin': 'https://game.skland.com/'
     })
-    return requests.post(url, headers=headers)
+    return requests.post(url, headers=headers, raise_for_status=False)
 
 
 def do_sign(cred_resp):
@@ -328,13 +370,17 @@ def do_sign(cred_resp):
     if not characters:
         return False, ['未找到已绑定的可签到角色，请检查账号与游戏绑定']
     success = True
-    logs_out = []  # 新增：用于 Server酱³ 的汇总文本
+    signed_any = False
+    logs_out = []
     for i in characters:
         app_code = i['appCode']
         try:
             if app_code == 'arknights':
+                signed_any = True
                 role_success, msg = sign_for_arknights(i)
             elif app_code == 'endfield':
+                if i.get('roles'):
+                    signed_any = True
                 role_success, msg = sign_for_endfield(i)
             else:
                 continue
@@ -347,6 +393,8 @@ def do_sign(cred_resp):
             logging.info(line)
         logs_out.extend(msg)
 
+    if not signed_any:
+        return False, logs_out or ['未找到已绑定的可签到角色，请检查账号与游戏绑定']
     return success, logs_out
 
 

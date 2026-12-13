@@ -22,7 +22,7 @@ def check():
         assert b'\r\n' not in archive.read('bootstrap')
         assert not any('__pycache__' in name for name in names)
     env = {key: value for key, value in os.environ.items()
-           if key not in {'SC3_SENDKEY', 'PUSHPLUS_TOKEN', 'QMSG_TOKEN', 'SKYLAND_PUSH_CONFIG'}}
+           if key not in {'SERVERCHAN_SENDKEY', 'PUSHPLUS_TOKEN', 'QMSG_TOKEN', 'SKYLAND_PUSH_CONFIG'}}
     env.update(TOKEN='', RUNTIME_CODE_ROOT=str(PACKAGE), PYTHONIOENCODING='utf-8')
     with tempfile.TemporaryDirectory() as directory:
         result = subprocess.run([str(PACKAGE / 'index' / 'index')], cwd=directory,

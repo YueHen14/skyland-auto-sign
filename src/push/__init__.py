@@ -4,12 +4,12 @@ from configparser import ConfigParser
 from pathlib import Path
 
 from safe_logging import redact, register_secret
-from push.serverchan3 import push_serverchan3
+from push.serverchan_max import push_serverchan_max
 from push.pushplus import push_pushplus
 from push.qmsg import push_qmsg
 
-CONFIG_KEYS = {'SC3_SENDKEY', 'SC3_UID', 'PUSHPLUS_TOKEN', 'QMSG_TOKEN', 'TOPIC', 'QQ', 'BOT'}
-PUSHERS = {'serverchan': push_serverchan3, 'pushplus': push_pushplus, 'qmsg': push_qmsg}
+CONFIG_KEYS = {'SERVERCHAN_SENDKEY', 'PUSHPLUS_TOKEN', 'QMSG_TOKEN', 'TOPIC', 'QQ', 'BOT'}
+PUSHERS = {'serverchan_max': push_serverchan_max, 'pushplus': push_pushplus, 'qmsg': push_qmsg}
 
 
 def load_config_to_env():

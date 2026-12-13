@@ -56,7 +56,7 @@ jobs:
       - name: Verify local credentials cannot enter the image
         run: |
           printf 'FAKE_DOCKER_CREDENTIAL_SENTINEL' > TOKEN.txt
-          printf '[PUSH_CONFIG]\nSC3_SENDKEY=SCT_FAKE_DOCKER_SENTINEL\n' > src/push/config.ini
+          printf '[PUSH_CONFIG]\nSERVERCHAN_SENDKEY=scx-12345-FAKE_DOCKER_SENTINEL0000\n' > src/push/config.ini
           docker build -t skyland-check .
           docker run --rm --entrypoint sh skyland-check -c \
             'test ! -e /app/TOKEN.txt && test ! -e /app/src/push/config.ini && test ! -e /app/.git && test "$(id -u)" != 0'
